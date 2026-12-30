@@ -45,6 +45,7 @@ volatile u8 *host_reg(u16 offset);
 #define UART_STAT   REG(0x140)
 #define UART_DIV_LO REG(0x150)
 #define UART_DIV_HI REG(0x152)
+#define LINE_STAT   REG(0x19E)
 
 #define CTRL_RUN    0x1D        /* one stop bit, 8 data bits, enabled */
 #define CTRL_RESET  0x02
@@ -54,6 +55,8 @@ volatile u8 *host_reg(u16 offset);
 #define RX_OVERRUN  0x08
 #define RX_READY    0x01        /* UART_RXSTAT */
 #define RX_FRAMING  0x02
+#define RINGING     0x08        /* LINE_STAT */
+#define NO_CHIP     0xFF
 
 /* ---- firmware ---------------------------------------------------------- */
 
@@ -150,6 +153,7 @@ typedef struct {
 	short error;
 	u32 total;
 	u8 packets;                 /* this connection carries packets, not a game */
+	u8 called;                  /* a call came in before the firmware restarted */
 	volatile u8 running;        /* line_read and line_write may work */
 	u8 delivering;
 	/* packet being received, line_read only */
@@ -441,6 +445,7 @@ short connect_async(char *number, u32 flags)
 {
 	Driver *d = D;
 	d->error = 0;
+	d->called = 0;
 	d->packets = !(flags & NO_SERVERTALK);
 	packets_on();
 	d->state = OPEN;
@@ -459,9 +464,11 @@ short listen_async(char *number, u32 flags)
 
 short incoming_call(short withSound)
 {
+	Driver *d = D;
 	u8 byte;
-	if (D->state == OPEN || line_get(&byte) || byte != CALL)
+	if (d->state == OPEN || (!d->called && (line_get(&byte) || byte != CALL)))
 		return 0;
+	d->called = 0;
 	if (withSound)
 		play_sound(0x2C00, 0);
 	return 1;
@@ -522,10 +529,14 @@ short timer_expired(void) { return 1; }
 short init(void)
 {
 	Driver *d = D;
-	u8 *p = (u8 *)d;
+	u8 *p = (u8 *)d, line;
 	short i;
 	for (i = 0; i < (short)sizeof(Driver); i++)
 		p[i] = 0;
+	/* A call ends the game that shortens the wait. The firmware restarts, then
+	 * waits for the phone to ring again, but this line rings only once. */
+	line = LINE_STAT;
+	d->called = line != NO_CHIP && (line & RINGING);
 	MODEM_DEBUG = 0;
 	NET_STATS = NET_STATS_AT;
 	d->rxBuf = (u8 *)alloc(0, RX_SIZE);

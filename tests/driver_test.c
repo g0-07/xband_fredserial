@@ -15,7 +15,7 @@ u8 host_vars[1024];
 
 static u8 line_in[200000], line_out[200000], rx_latch;
 static u32 in_len, in_pos, out_len, budget;
-static int overrun, tx_stuck, sounds;
+static int overrun, tx_stuck, sounds, ringing;
 
 volatile u8 *host_reg(u16 a)
 {
@@ -24,6 +24,7 @@ volatile u8 *host_reg(u16 a)
 	case 0x120: assert(out_len < sizeof line_out); return &line_out[out_len++];
 	case 0x128: budget--; rx_latch = line_in[in_pos++]; return &rx_latch;
 	case 0x130: v = budget && in_pos < in_len; return &v;
+	case 0x19E: v = ringing; return &v;
 	case 0x140: v = (tx_stuck ? TX_FULL : 0) | (overrun ? RX_OVERRUN : 0); overrun = 0; return &v;
 	}
 	return &v;
@@ -213,6 +214,23 @@ int main(void)
 	assert(line_put(0x4100) == ERR_TX_FULL);
 	tx_stuck = 0; out_len = 0;
 	assert(!line_put(0x4100) && line_out[0] == 0x41);
+
+	/* a call during the game that shortens the wait: the firmware restarts,
+	 * then waits for the next ring, but the line rings only once */
+	ringing = 0x08; init(); ringing = 0;
+	in_len = in_pos = 0;
+	listen_async(0, NO_SERVERTALK);
+	assert(incoming_call(0) && !incoming_call(0));
+	/* the ring of an earlier game does not count once the box has dialled */
+	ringing = 0x08; init(); ringing = 0;
+	connect_async(0, 0);
+	hang_up();
+	listen_async(0, NO_SERVERTALK);
+	assert(!incoming_call(0));
+	/* a replica of the box may lack the register: that is not a ring */
+	ringing = 0xFF; init(); ringing = 0;
+	listen_async(0, NO_SERVERTALK);
+	assert(!incoming_call(0));
 
 	puts("driver tests passed");
 	return 0;

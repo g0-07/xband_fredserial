@@ -21,7 +21,11 @@ ROM_SHA1 = "1c36068a61253fead129e0299db110b7a6a37cdf"
 ROM_BASE = 0x200000
 CODE = 0x4416                        # the modem driver in the original, up to 0x7132
 CODE_LIMIT = 0x5200                  # system patch 80 knows return addresses from here on
-TABLE, TABLE_END = 0x3F3E, 0x43EE    # where it registers its functions
+TABLE, TABLE_END = 0x3F3E, 0x43EE    # where it registers its functions, 20 bytes each
+# The box keeps the addresses of these functions in its battery memory, also when
+# the ROM is replaced. So they are jumps at the start whose places never change.
+JUMPS = CODE
+DRIVER = JUMPS + (TABLE_END - TABLE) // 20 * 4
 IMAGE = "fredserial-m68k"
 
 FUNCTIONS = {                        # selector: our function
@@ -44,7 +48,7 @@ def compile_driver(out):
     flags = ("-m68000 -mshort -mpcrel -Os -ffreestanding -fno-pic -fomit-frame-pointer -ffixed-a5 "
              "-fno-builtin --param=min-pagesize=0 -fno-toplevel-reorder -Wall -Wextra -Wno-unused-parameter -Werror")
     script = (f"m68k-linux-gnu-gcc {flags} -c /src/driver.c -o /tmp/d.o && "
-              f"m68k-linux-gnu-ld -Ttext={ROM_BASE + CODE:#x} -e init /tmp/d.o -o /out/driver.elf && "
+              f"m68k-linux-gnu-ld -Ttext={ROM_BASE + DRIVER:#x} -e init /tmp/d.o -o /out/driver.elf && "
               "m68k-linux-gnu-size -A /out/driver.elf > /out/size.txt && "
               "m68k-linux-gnu-objcopy -O binary /out/driver.elf /out/driver.bin && "
               "m68k-linux-gnu-nm /out/driver.elf > /out/driver.sym && "
@@ -60,19 +64,21 @@ def compile_driver(out):
 
 
 def install(rom, code, symbols):
-    if len(code) > CODE_LIMIT - CODE:
+    if len(code) > CODE_LIMIT - DRIVER:
         raise SystemExit(f"driver too big: {len(code)}")
     rom = bytearray(rom)
-    rom[CODE:CODE + len(code)] = code   # the unused rest of the modem driver stays as it is
+    rom[DRIVER:DRIVER + len(code)] = code   # the unused rest of the modem driver stays as it is
     count, at = 0, TABLE
     while at < TABLE_END:            # pea function(pc); move.l #selector:manager,-(a7)
         pea, _, push, selector, manager = struct.unpack_from(">5H", rom, at)
         if (pea, push, manager) != (0x487A, 0x2F3C, 0x10):
             raise SystemExit(f"unexpected code at {at:#x}")
+        jump = JUMPS + 4 * count
         target = symbols[FUNCTIONS.get(selector, "nothing")]
-        struct.pack_into(">h", rom, at + 2, target - (at + 2))
+        struct.pack_into(">Hh", rom, jump, 0x6000, target - (jump + 2))   # bra.w
+        struct.pack_into(">h", rom, at + 2, jump - (at + 2))
         count, at = count + 1, at + 20
-    print(f"driver {len(code)} bytes of {CODE_LIMIT - CODE}, {count} functions registered")
+    print(f"driver {len(code)} bytes of {CODE_LIMIT - DRIVER}, {count} functions registered")
     return bytes(rom)
 
 

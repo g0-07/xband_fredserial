@@ -21,9 +21,11 @@ FredSerial lets an XBAND modem cartridge for the *Sega Genesis* talk over a plai
 3. Check the result:
 
     - Size: 524,288 bytes
-    - SHA-1: `ca6af7d6764bdc2d4da2e8cdd8fb1c9e63cbceb3`
+    - SHA-1: `698838b001bcc2e9ccc989571cee2e70978e3c9c`
 
 4. [Prepare the cartridge](docs/cartridge-mod.md) and flash the result.
+
+5. Clear the memory of the cartridge, for example by restoring a file of 65,536 zero bytes with xband_sak. The box remembers where the functions of its driver are, and the patch moves them. Code names and mail are gone afterwards. This is needed once, also if you used the first version of this patch: from now on the functions stay in place.
 
 There is no ROM in this repository. Please use your own dump and don't pass on patched ROMs.
 
