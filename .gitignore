@@ -1,0 +1,7 @@
+# built files and ROMs stay out of the repository
+build/
+*.bin
+*.BIN
+*.rom
+*.sram
+__pycache__/
