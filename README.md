@@ -13,19 +13,15 @@ FredSerial lets an XBAND modem cartridge for the *Sega Genesis* talk over a plai
 
 1. Make a dump of the ROM in your own cartridge, for example with [xband_sak](https://github.com/g0-07/xband_sak) and an Everdrive. It has to be version 1.0:
 
-    | | |
-    |---|---|
-    | Size | 524,288 bytes |
-    | SHA-1 | `1c36068a61253fead129e0299db110b7a6a37cdf` |
+    - Size: 524,288 bytes
+    - SHA-1: `1c36068a61253fead129e0299db110b7a6a37cdf`
 
 2. Apply `fredserial.bps` with a BPS patcher, for example [Flips](https://github.com/Alcaro/Flips). The patch does not fit any other ROM version.
 
 3. Check the result:
 
-    | | |
-    |---|---|
-    | Size | 524,288 bytes |
-    | SHA-1 | `ca6af7d6764bdc2d4da2e8cdd8fb1c9e63cbceb3` |
+    - Size: 524,288 bytes
+    - SHA-1: `ca6af7d6764bdc2d4da2e8cdd8fb1c9e63cbceb3`
 
 4. [Prepare the cartridge](docs/cartridge-mod.md) and flash the result.
 
